@@ -16,6 +16,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    # The pgvector image installs the extension files, but each database must enable it.
+    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
+
     op.create_table(
         "documents",
         sa.Column("id", sa.Uuid(), nullable=False),
