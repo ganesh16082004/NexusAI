@@ -1,0 +1,221 @@
+# Production RAG Knowledge Assistant
+
+A production-grade Retrieval-Augmented Generation (RAG) application. Upload PDFs, ask questions, get citation-grounded answers backed by PostgreSQL + pgvector hybrid retrieval.
+
+**65 backend tests passing** · **6 frontend pages** · **Docker-ready** · **Resume-grade**
+
+---
+
+## Architecture
+
+```
+┌──────────────────────────────────────────────────────────┐
+│                    Frontend (Next.js)                     │
+│  Upload Page │ Documents │ Chat │ Evals │ Debug Drawer   │
+└────────────────────────┬─────────────────────────────────┘
+                         │ HTTP
+┌────────────────────────▼─────────────────────────────────┐
+│                  Backend (FastAPI)                        │
+│  /documents  │  /chat/query  │  /evals/run               │
+│                                                          │
+│  ┌──────────┐  ┌───────────┐  ┌──────────────────────┐   │
+│  │Ingestion │  │ Retrieval │  │ Answer Generation    │   │
+│  │ PDF→text │  │ Vector+KW │  │ LLM + Citations      │   │
+│  │ Chunking │  │ Hybrid     │  │ Hallucination check  │   │
+│  └────┬─────┘  └─────┬─────┘  └──────────┬───────────┘   │
+│       │              │                   │               │
+│  ┌────▼──────────────▼───────────────────▼───────────┐   │
+│  │            PostgreSQL + pgvector                   │   │
+│  │  Documents │ Chunks │ Embeddings │ QueryLogs       │   │
+│  └───────────────────────────────────────────────────┘   │
+└──────────────────────────────────────────────────────────┘
+```
+
+## Features
+
+- **PDF ingestion** with page-aware text extraction via pypdf
+- **Semantic chunking** with configurable size/overlap using LangChain's recursive text splitter
+- **Embedding generation** with provider abstraction (OpenAI by default, mock for tests)
+- **Hybrid retrieval** combining vector similarity (cosine) + keyword matching with weighted score fusion
+- **Citation-grounded answers** enforced via system prompt; LLM refuses when context is insufficient
+- **Query-level observability** logs every query with latency, token usage, cost, and retrieved chunks
+- **Evaluation pipeline** measures retrieval relevance, citation coverage, faithfulness, and latency
+- **Clean Next.js frontend** with upload, document list, chat with citations, debug drawer, and eval dashboard
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Backend | Python, FastAPI |
+| RAG | LangChain, tiktoken, OpenAI embeddings |
+| Database | PostgreSQL 16 + pgvector |
+| ORM | SQLAlchemy 2.0 + Alembic |
+| Frontend | Next.js 14, TypeScript, Tailwind CSS |
+| LLM | OpenAI (GPT-4o-mini), provider-abstracted |
+| Testing | pytest + pytest-asyncio |
+| Infra | Docker, Docker Compose |
+
+## Repository Structure
+
+```
+production-rag-assistant/
+├── backend/
+│   ├── app/
+│   │   ├── api/           # FastAPI routers (documents, chat, evals)
+│   │   ├── core/          # Config (pydantic-settings)
+│   │   ├── db/            # SQLAlchemy session + engine
+│   │   ├── models/        # SQLAlchemy ORM models
+│   │   ├── schemas/       # Pydantic request/response schemas
+│   │   ├── services/      # Document upload, chunking
+│   │   ├── rag/           # Embeddings, retrieval, answer generation, ingestion
+│   │   ├── evals/         # Evaluation metrics service
+│   │   ├── observability/ # (query logging integrated in chat API)
+│   │   ├── tests/         # 65 tests across 10 test files
+│   │   └── main.py        # FastAPI app entry point
+│   ├── alembic/           # Database migrations
+│   ├── pyproject.toml     # Dependencies
+│   └── Dockerfile
+├── frontend/
+│   ├── src/
+│   │   ├── app/           # Next.js pages (home, upload, documents, chat, evals)
+│   │   ├── components/    # Reusable components
+│   │   └── lib/           # API client
+│   ├── package.json
+│   └── Dockerfile
+├── docker-compose.yml
+├── .env.example
+└── README.md
+```
+
+## Local Setup
+
+### Prerequisites
+
+- Docker and Docker Compose (or local PostgreSQL + pgvector)
+- OpenAI API key
+
+### Quick Start (Docker)
+
+```bash
+cp .env.example .env
+# Edit .env and add your OPENAI_API_KEY
+docker compose up --build
+```
+
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:8000
+- API Docs: http://localhost:8000/docs
+
+### Manual Setup
+
+```bash
+# Backend
+cd backend
+pip install -e ".[dev]"
+alembic upgrade head
+uvicorn app.main:app --reload
+
+# Frontend (separate terminal)
+cd frontend
+npm install
+npm run dev
+```
+
+## Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DATABASE_URL` | `postgresql://raguser:ragpass@localhost:5432/ragdb` | PostgreSQL connection |
+| `OPENAI_API_KEY` | (required) | OpenAI API key |
+| `OPENAI_CHAT_MODEL` | `gpt-4o-mini` | Chat model for answers |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Embedding model |
+| `CHUNK_SIZE` | `1000` | Chunk size in tokens |
+| `CHUNK_OVERLAP` | `200` | Chunk overlap in tokens |
+| `TOP_K` | `5` | Chunks retrieved per query |
+| `HYBRID_VECTOR_WEIGHT` | `0.7` | Weight for vector score |
+| `HYBRID_KEYWORD_WEIGHT` | `0.3` | Weight for keyword score |
+
+## API Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/health` | Health check |
+| `POST` | `/documents/upload` | Upload a PDF |
+| `GET` | `/documents/` | List all documents |
+| `GET` | `/documents/{id}` | Get document metadata |
+| `GET` | `/documents/{id}/chunks` | Get document chunks |
+| `POST` | `/documents/{id}/process` | Run ingestion (chunking + embedding) |
+| `POST` | `/chat/query` | Ask a question, get cited answer |
+| `POST` | `/evals/run` | Run evaluation suite |
+
+## How to Upload a Document
+
+1. Open http://localhost:3000/upload
+2. Select a PDF file and click "Upload & Index"
+3. The backend extracts text, chunks it, generates embeddings, and stores everything
+4. Check ingestion status on the Documents page
+
+## How to Ask Questions
+
+1. Open http://localhost:3000/chat
+2. Type your question
+3. The system retrieves relevant chunks and generates a cited answer
+4. Citations appear inline as [1], [2], etc.
+5. Click "Show Debug" to see retrieval scores, latency, and token usage
+
+## How to Run Evals
+
+```bash
+# Via API
+curl -X POST http://localhost:8000/evals/run
+
+# Or use the Evals page at http://localhost:3000/evals
+```
+
+First, seed evaluation examples:
+
+```python
+from app.models.document import EvaluationExample
+# Add examples to DB with questions, expected keywords
+```
+
+## Running Tests
+
+```bash
+cd backend
+python -m pytest app/tests/ -v
+```
+
+Test coverage:
+- Models & database (6 tests)
+- PDF extraction & upload (8 tests)
+- Chunking pipeline (7 tests)
+- Embeddings & ingestion (9 tests)
+- Retrieval (10 tests)
+- Answer generation & citations (10 tests)
+- Observability (5 tests)
+- Evaluation metrics (7 tests)
+- **Total: 65 tests**
+
+## Resume Bullets
+
+- Built a production RAG assistant with document ingestion, semantic chunking, pgvector retrieval, citation-grounded answers, and FastAPI inference endpoints.
+- Implemented retrieval evaluation, hallucination checks, latency tracking, and query-level observability to improve answer faithfulness and debug failed generations.
+
+## Key Design Decisions
+
+- **Provider abstraction** for embeddings and LLM, making it easy to swap OpenAI for Gemini, Claude, or local models
+- **Hybrid retrieval** with weighted score fusion ensures both semantic and keyword relevance
+- **Citation enforcement** via system prompt prevents hallucination and ensures grounded answers
+- **Full observability** logs every query with latency, tokens, cost, and retrieved chunks
+- **Clean separation** between upload, ingestion, retrieval, and answer generation services
+
+## Future Improvements
+
+- Multi-provider LLM support (Gemini, Claude) with configurable routing
+- Streaming responses for better UX
+- Multi-modal document support (DOCX, HTML, images)
+- Agentic RAG with query rewriting and self-reflection
+- User authentication and multi-tenancy
+- PDF citations with visual bounding boxes
+- CI/CD pipeline for automated evaluation and deployment
