@@ -139,7 +139,7 @@ OpenAI supports text-embedding-3-small and text-embedding-3-large; Gemini suppor
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DATABASE_URL` | `postgresql://raguser:ragpass@localhost:5432/ragdb` | PostgreSQL connection |
+| `DATABASE_URL` | `postgresql+psycopg2://raguser:ragpass@localhost:5432/ragdb` | PostgreSQL connection |
 | `EMBEDDING_PROVIDER` | `gemini` | Embedding provider; OpenAI and explicit mock mode also supported |
 | `LLM_PROVIDER` | `gemini` | Answer generation provider; OpenAI optional |
 | `GEMINI_API_KEY` | (required for Gemini) | Gemini API key |
