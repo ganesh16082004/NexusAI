@@ -35,7 +35,7 @@ A production-grade Retrieval-Augmented Generation (RAG) application. Upload PDF,
 
 - **Multi-format ingestion**: PDF (page-aware text extraction), DOCX (heading sections and tables), UTF-8 TXT and CSV (header-labelled rows in groups of 50). Non-PDF source numbers refer to logical sections, not physical pages. Maximum upload: 20 MB. Scanned PDFs without extractable text require OCR, which is not included.
 - **Configurable chunking**: fixed token windows, recursive boundary-aware splitting (default), or semantic sentence grouping using adjacent embedding cosine similarity. Source pages/sections are preserved; each chunk records its strategy and settings in metadata. Semantic mode uses no overlap and requires additional embedding calls.
-- **Embedding generation** with selectable OpenAI or Gemini models, 1536-dimensional vectors, and embedding-space metadata that prevents cross-model vector comparisons. Explicit mock mode is for tests only.
+- **Embedding generation** with Gemini by default, with optional OpenAI models, 1536-dimensional vectors, and embedding-space metadata that prevents cross-model vector comparisons. Explicit mock mode is for tests only.
 - **Hybrid retrieval** combining vector similarity (cosine) + keyword matching with weighted score fusion
 - **Citation-grounded answers** enforced via system prompt; LLM refuses when context is insufficient
 - **Query-level observability** logs every query with latency, token usage, cost, and retrieved chunks
@@ -47,11 +47,11 @@ A production-grade Retrieval-Augmented Generation (RAG) application. Upload PDF,
 | Layer | Technology |
 |-------|-----------|
 | Backend | Python, FastAPI |
-| RAG | LangChain, tiktoken, OpenAI embeddings |
+| RAG | LangChain, tiktoken, Gemini embeddings (OpenAI optional) |
 | Database | PostgreSQL 16 + pgvector |
 | ORM | SQLAlchemy 2.0 + Alembic |
 | Frontend | Next.js 14, TypeScript, Tailwind CSS |
-| LLM | OpenAI (GPT-4o-mini), provider-abstracted |
+| LLM | Gemini Flash (default), OpenAI optional |
 | Testing | pytest + pytest-asyncio |
 | Infra | Docker, Docker Compose |
 
@@ -98,7 +98,7 @@ production-rag-assistant/
 
 ```bash
 cp .env.example .env
-# Edit .env and add your OPENAI_API_KEY
+# Edit .env and add your GEMINI_API_KEY
 docker compose up --build
 ```
 
@@ -123,7 +123,7 @@ npm run dev
 
 ## Provider configuration
 
-For a Gemini-only setup, add the following to your local .env (never commit keys):
+Gemini is the default for both embeddings and answer generation. Add your key to your local .env (never commit keys):
 
 ```dotenv
 EMBEDDING_PROVIDER=gemini
@@ -140,7 +140,12 @@ OpenAI supports text-embedding-3-small and text-embedding-3-large; Gemini suppor
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DATABASE_URL` | `postgresql://raguser:ragpass@localhost:5432/ragdb` | PostgreSQL connection |
-| `OPENAI_API_KEY` | (required) | OpenAI API key |
+| `EMBEDDING_PROVIDER` | `gemini` | Embedding provider; OpenAI and explicit mock mode also supported |
+| `LLM_PROVIDER` | `gemini` | Answer generation provider; OpenAI optional |
+| `GEMINI_API_KEY` | (required for Gemini) | Gemini API key |
+| `GEMINI_EMBEDDING_MODEL` | `gemini-embedding-2` | Default embedding model |
+| `GEMINI_CHAT_MODEL` | `gemini-flash-latest` | Default answer generation model |
+| `OPENAI_API_KEY` | (optional) | Required only when using OpenAI |
 | `OPENAI_CHAT_MODEL` | `gpt-4o-mini` | Chat model for answers |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Embedding model |
 | `CHUNK_SIZE` | `1000` | Chunk size in tokens |
