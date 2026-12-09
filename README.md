@@ -2,7 +2,7 @@
 
 A production-grade Retrieval-Augmented Generation (RAG) application. Upload PDF, DOCX, TXT or CSV documents, ask questions, get citation-grounded answers backed by PostgreSQL + pgvector hybrid retrieval.
 
-**65 backend tests passing** · **6 frontend pages** · **Docker-ready** · **Resume-grade**
+**Backend regression tests (run locally to verify)** · **6 frontend pages** · **Docker-ready** · **Resume-grade**
 
 ---
 
@@ -34,7 +34,7 @@ A production-grade Retrieval-Augmented Generation (RAG) application. Upload PDF,
 ## Features
 
 - **Multi-format ingestion**: PDF (page-aware text extraction), DOCX (heading sections and tables), UTF-8 TXT and CSV (header-labelled rows in groups of 50). Non-PDF source numbers refer to logical sections, not physical pages. Maximum upload: 20 MB. Scanned PDFs without extractable text require OCR, which is not included.
-- **Semantic chunking** with configurable size/overlap using LangChain's recursive text splitter
+- **Configurable chunking**: fixed token windows, recursive boundary-aware splitting (default), or semantic sentence grouping using adjacent embedding cosine similarity. Source pages/sections are preserved; each chunk records its strategy and settings in metadata. Semantic mode uses no overlap and requires additional embedding calls.
 - **Embedding generation** with provider abstraction (OpenAI by default, mock for tests)
 - **Hybrid retrieval** combining vector similarity (cosine) + keyword matching with weighted score fusion
 - **Citation-grounded answers** enforced via system prompt; LLM refuses when context is insufficient
@@ -144,14 +144,14 @@ npm run dev
 | `GET` | `/documents/` | List all documents |
 | `GET` | `/documents/{id}` | Get document metadata |
 | `GET` | `/documents/{id}/chunks` | Get document chunks |
-| `POST` | `/documents/{id}/process` | Run ingestion (chunking + embedding) |
+| `POST` | `/documents/{id}/process` | Run ingestion; optional query parameters: strategy (fixed/recursive/semantic), chunk_size (16–4096), chunk_overlap, semantic_threshold (0–1) |
 | `POST` | `/chat/query` | Ask a question, get cited answer |
 | `POST` | `/evals/run` | Run evaluation suite |
 
 ## How to Upload a Document
 
 1. Open http://localhost:3000/upload
-2. Select a PDF, DOCX, TXT or CSV file and click "Upload & Index"
+2. Select a PDF, DOCX, TXT or CSV file, choose a chunking strategy and click "Upload & Index"
 3. The backend extracts text, chunks it, generates embeddings, and stores everything
 4. Check ingestion status on the Documents page
 
@@ -195,7 +195,7 @@ Test coverage:
 - Answer generation & citations (10 tests)
 - Observability (5 tests)
 - Evaluation metrics (7 tests)
-- **Total: 65 tests**
+- Additional multi-format and configurable chunking tests are included. Run pytest for the current count and results.
 
 ## Resume Bullets
 

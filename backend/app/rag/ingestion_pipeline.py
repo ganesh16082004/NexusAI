@@ -30,14 +30,24 @@ async def generate_and_store_embeddings(
     return chunks
 
 
-async def run_full_ingestion(db: Session, document_id: str) -> Document:
+async def run_full_ingestion(
+    db: Session,
+    document_id: str,
+    *,
+    strategy: str = "recursive",
+    chunk_size: int | None = None,
+    chunk_overlap: int | None = None,
+    semantic_threshold: float = 0.65,
+) -> Document:
     """Run full ingestion: chunking + embedding generation."""
     from app.services.document_service import DocumentExtractionError, extract_document_text, UPLOAD_DIR
-    from app.services.chunking_service import chunk_document, store_chunks
+    from app.services.chunking_service import chunk_document_async, resolve_chunking_options, store_chunks
 
     doc = db.query(Document).filter(Document.id == document_id).first()
     if not doc:
         raise ValueError("Document not found")
+
+    size, overlap = resolve_chunking_options(strategy, chunk_size, chunk_overlap, semantic_threshold)
 
     doc.status = "processing"
     doc.error_message = None
@@ -49,7 +59,9 @@ async def run_full_ingestion(db: Session, document_id: str) -> Document:
         file_path = UPLOAD_DIR / f"{doc.file_hash}{ext}"
 
         pages, page_count = extract_document_text(file_path)
-        chunks_data = chunk_document(pages)
+        chunks_data = await chunk_document_async(
+            pages, size, overlap, strategy=strategy, semantic_threshold=semantic_threshold,
+        )
         if not chunks_data:
             raise DocumentExtractionError("No indexable text found in the document")
 

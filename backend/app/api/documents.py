@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
+from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -14,6 +14,7 @@ from app.schemas.document import (
 from app.services.document_service import DocumentExtractionError, process_document_upload
 from app.services.document_extractors import SUPPORTED_TYPES
 from app.rag.ingestion_pipeline import run_full_ingestion
+from app.services.chunking_service import ChunkingConfigError, ChunkingStrategy
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
@@ -85,11 +86,21 @@ def get_document_chunks(document_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{document_id}/process", response_model=DocumentResponse)
-async def process_document(document_id: str, db: Session = Depends(get_db)):
+async def process_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    strategy: ChunkingStrategy = "recursive",
+    chunk_size: int | None = Query(None, ge=16, le=4096),
+    chunk_overlap: int | None = Query(None, ge=0, le=4095),
+    semantic_threshold: float = Query(0.65, ge=0, le=1),
+):
     try:
-        doc = await run_full_ingestion(db, document_id)
+        doc = await run_full_ingestion(
+            db, document_id, strategy=strategy, chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap, semantic_threshold=semantic_threshold,
+        )
         return DocumentResponse.model_validate(doc)
-    except DocumentExtractionError as e:
+    except (DocumentExtractionError, ChunkingConfigError) as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e

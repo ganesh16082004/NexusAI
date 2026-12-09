@@ -99,8 +99,27 @@ export async function getDocumentChunks(id: string): Promise<DocumentChunk[]> {
   return fetchApi(`/documents/${id}/chunks`);
 }
 
-export async function processDocument(id: string): Promise<Document> {
-  return fetchApi(`/documents/${id}/process`, { method: "POST" });
+export type ChunkingStrategy = "fixed" | "recursive" | "semantic";
+
+export interface ChunkingOptions {
+  strategy: ChunkingStrategy;
+  chunk_size: number;
+  chunk_overlap: number;
+  semantic_threshold?: number;
+}
+
+export async function processDocument(id: string, options?: ChunkingOptions): Promise<Document> {
+  const params = new URLSearchParams();
+  if (options) {
+    params.set("strategy", options.strategy);
+    params.set("chunk_size", String(options.chunk_size));
+    params.set("chunk_overlap", String(options.chunk_overlap));
+    if (options.semantic_threshold !== undefined) {
+      params.set("semantic_threshold", String(options.semantic_threshold));
+    }
+  }
+  const query = params.toString();
+  return fetchApi(`/documents/${id}/process${query ? "?" + query : ""}`, { method: "POST" });
 }
 
 export async function sendChatQuery(question: string, documentIds?: string[], topK?: number): Promise<ChatResponse> {
