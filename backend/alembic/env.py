@@ -2,11 +2,14 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 from alembic import context
 from app.db.session import Base
+from app.core.config import settings
 
 # Import all models so Alembic can detect them
 from app.models import document as _document  # noqa: F401
 
 config = context.config
+# Use the same database URL as the application, including Docker's postgres hostname.
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"))
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
