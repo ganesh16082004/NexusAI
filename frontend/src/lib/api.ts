@@ -46,7 +46,7 @@ export interface ChatResponse {
   retrieved_chunks: RetrievedChunk[];
   latency_ms: number;
   token_usage: Record<string, number>;
-  estimated_cost_usd: number;
+  estimated_cost_usd: number | null;
 }
 
 export interface EvalMetrics {

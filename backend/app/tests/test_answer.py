@@ -156,7 +156,7 @@ class TestGenerateAnswer:
         assert len(result["citations"]) >= 1
 
     @pytest.mark.asyncio
-    async def test_fallback_on_llm_error(self, db_session, monkeypatch):
+    async def test_provider_error_not_misreported_as_missing_evidence(self, db_session, monkeypatch):
         from app.rag.answer_service import generate_answer
         from app.models.document import Document, DocumentChunk
 
@@ -171,12 +171,10 @@ class TestGenerateAnswer:
 
         retrieved = [{"chunk": c1, "document_name": "err.pdf", "combined_score": 0.9}]
 
-        # Force an error by making OpenAI import fail
-        # The actual service already handles this in the try/except
-        result = await generate_answer("test question", retrieved)
-        # Should either get an answer or the fallback
-        assert "answer" in result
-        assert "citations" in result
+        from app.rag.provider_client import ProviderError
+        with pytest.raises(ProviderError, match="OPENAI_API_KEY"):
+            await generate_answer("test question", retrieved)
+
 
 
 class TestChatQueryEndpoint:

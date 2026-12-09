@@ -6,6 +6,8 @@ from app.db.session import get_db
 from app.models.document import QueryLog
 from app.schemas.chat import ChatQueryRequest, ChatQueryResponse
 from app.rag.answer_service import chat_query
+from app.rag.llm_service import active_chat_model
+from app.rag.provider_client import ProviderError
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -16,8 +18,10 @@ COST_PER_1K = {
 }
 
 
-def estimate_cost(model: str, token_usage: dict) -> float:
-    pricing = COST_PER_1K.get(model, {"prompt": 0.00015, "completion": 0.0006})
+def estimate_cost(model: str, token_usage: dict) -> float | None:
+    pricing = COST_PER_1K.get(model)
+    if pricing is None:
+        return None
     prompt_cost = (token_usage.get("prompt", 0) / 1000) * pricing["prompt"]
     completion_cost = (token_usage.get("completion", 0) / 1000) * pricing["completion"]
     return round(prompt_cost + completion_cost, 6)
@@ -31,7 +35,7 @@ def log_query(
     retrieved_chunk_ids: list[str],
     latency_ms: float,
     token_usage: dict,
-    estimated_cost_usd: float,
+    estimated_cost_usd: float | None,
 ):
     log_entry = QueryLog(
         question=question,
@@ -60,13 +64,14 @@ async def query_chat(
             document_ids=request.document_ids,
             top_k=request.top_k,
         )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except ProviderError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    except Exception:
+        raise HTTPException(status_code=500, detail="Query processing failed") from None
 
     latency_ms = round((time.time() - start) * 1000, 2)
 
-    from app.core.config import settings
-    estimated_cost = estimate_cost(settings.OPENAI_CHAT_MODEL, result.get("token_usage", {}))
+    estimated_cost = estimate_cost(active_chat_model(), result.get("token_usage", {}))
 
     # Extract chunk IDs for logging
     chunk_ids = [c.get("chunk_id", "") for c in result.get("retrieved_chunks", [])]

@@ -3,6 +3,7 @@
 from typing import Optional
 from app.core.config import settings
 from app.rag.retrieval_service import hybrid_retrieve
+from app.rag.llm_service import generate_completion
 
 
 SYSTEM_PROMPT = """You are a helpful, precise document assistant. Answer the user's question using ONLY the provided context chunks below.
@@ -44,9 +45,6 @@ async def generate_answer(
     model: Optional[str] = None,
 ) -> dict:
     """Generate a citation-grounded answer using the LLM."""
-    model = model or settings.OPENAI_CHAT_MODEL
-    api_key = settings.OPENAI_API_KEY
-
     context_text = build_context_text(retrieved_chunks)
 
     if not context_text.strip():
@@ -57,41 +55,12 @@ async def generate_answer(
 
     user_prompt = USER_PROMPT_TEMPLATE.format(context=context_text, question=question)
 
-    try:
-        from openai import AsyncOpenAI
-
-        client = AsyncOpenAI(api_key=api_key)
-        response = await client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.1,
-        )
-
-        answer = response.choices[0].message.content or ""
-        token_usage = {
-            "prompt": response.usage.prompt_tokens if response.usage else 0,
-            "completion": response.usage.completion_tokens if response.usage else 0,
-            "total": response.usage.total_tokens if response.usage else 0,
-        }
-
-        citations = extract_citations(answer, retrieved_chunks)
-
-        return {
-            "answer": answer,
-            "citations": citations,
-            "token_usage": token_usage,
-        }
-
-    except Exception:
-        # Fallback: return a no-context message if LLM call fails
-        return {
-            "answer": "I could not find enough information in the uploaded documents to answer this.",
-            "citations": [],
-            "token_usage": {"prompt": 0, "completion": 0, "total": 0},
-        }
+    answer, token_usage = await generate_completion(SYSTEM_PROMPT, user_prompt, model=model)
+    return {
+        "answer": answer,
+        "citations": extract_citations(answer, retrieved_chunks),
+        "token_usage": token_usage,
+    }
 
 
 def extract_citations(answer: str, retrieved_chunks: list[dict]) -> list[dict]:

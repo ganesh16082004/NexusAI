@@ -103,3 +103,17 @@ def test_client(db_session):
 
     transport = ASGITransport(app=app)
     return AsyncClient(transport=transport, base_url="http://test")
+
+
+@pytest.fixture(autouse=True)
+def configure_test_providers(monkeypatch):
+    """Tests are offline by default; real provider calls must be explicitly mocked."""
+    from app.core.config import settings
+    from app.rag.embedding_service import reset_embedding_provider
+    monkeypatch.setattr(settings, "EMBEDDING_PROVIDER", "mock")
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "openai")
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    reset_embedding_provider()
+    yield
+    reset_embedding_provider()

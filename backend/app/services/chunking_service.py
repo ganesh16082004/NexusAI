@@ -149,7 +149,8 @@ async def semantic_chunks(text: str, size: int, threshold: float, provider: Base
     vectors = []
     for i in range(0, len(units), 64):
         batch = units[i:i + 64]
-        result = await provider.embed_texts([unit.strip() for unit in batch])
+        embed = getattr(provider, "embed_similarity", provider.embed_texts)
+        result = await embed([unit.strip() for unit in batch])
         if len(result) != len(batch):
             raise RuntimeError("Semantic embedding provider returned an unexpected number of vectors")
         vectors.extend(result)

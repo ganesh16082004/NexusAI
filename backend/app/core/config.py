@@ -1,8 +1,14 @@
+from typing import Literal
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://raguser:ragpass@localhost:5432/ragdb"
+    EMBEDDING_PROVIDER: Literal["openai", "gemini", "mock"] = "openai"
+    LLM_PROVIDER: Literal["openai", "gemini"] = "openai"
+    GEMINI_API_KEY: str = ""
+    GEMINI_CHAT_MODEL: str = "gemini-flash-latest"
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-2"
     OPENAI_API_KEY: str = ""
     OPENAI_CHAT_MODEL: str = "gpt-4o-mini"
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"

@@ -35,7 +35,7 @@ A production-grade Retrieval-Augmented Generation (RAG) application. Upload PDF,
 
 - **Multi-format ingestion**: PDF (page-aware text extraction), DOCX (heading sections and tables), UTF-8 TXT and CSV (header-labelled rows in groups of 50). Non-PDF source numbers refer to logical sections, not physical pages. Maximum upload: 20 MB. Scanned PDFs without extractable text require OCR, which is not included.
 - **Configurable chunking**: fixed token windows, recursive boundary-aware splitting (default), or semantic sentence grouping using adjacent embedding cosine similarity. Source pages/sections are preserved; each chunk records its strategy and settings in metadata. Semantic mode uses no overlap and requires additional embedding calls.
-- **Embedding generation** with provider abstraction (OpenAI by default, mock for tests)
+- **Embedding generation** with selectable OpenAI or Gemini models, 1536-dimensional vectors, and embedding-space metadata that prevents cross-model vector comparisons. Explicit mock mode is for tests only.
 - **Hybrid retrieval** combining vector similarity (cosine) + keyword matching with weighted score fusion
 - **Citation-grounded answers** enforced via system prompt; LLM refuses when context is insufficient
 - **Query-level observability** logs every query with latency, token usage, cost, and retrieved chunks
@@ -92,7 +92,7 @@ production-rag-assistant/
 ### Prerequisites
 
 - Docker and Docker Compose (or local PostgreSQL + pgvector)
-- OpenAI API key
+- An API key for the selected embedding and chat providers (OpenAI or Gemini).
 
 ### Quick Start (Docker)
 
@@ -120,6 +120,20 @@ cd frontend
 npm install
 npm run dev
 ```
+
+## Provider configuration
+
+For a Gemini-only setup, add the following to your local .env (never commit keys):
+
+```dotenv
+EMBEDDING_PROVIDER=gemini
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your_key
+GEMINI_EMBEDDING_MODEL=gemini-embedding-2
+GEMINI_CHAT_MODEL=gemini-flash-latest
+```
+
+OpenAI supports text-embedding-3-small and text-embedding-3-large; Gemini supports gemini-embedding-2 and gemini-embedding-001 (the latter has a smaller input limit; use shorter chunks). All are requested at 1536 dimensions. Chat and embedding providers can be set independently. Restart the backend after changing environment settings. Reprocess documents after changing the embedding model: untagged or differently tagged vectors are excluded from vector retrieval, but their text can still be returned by keyword retrieval. Only one active embedding configuration is indexed per document; side-by-side benchmark storage is future work. Provider failures return an error rather than an insufficient-evidence answer. Unknown model pricing is reported as unavailable. Use a fixed model version for reproducible experiments rather than a moving chat alias. Documents sent to remote providers leave the local machine.
 
 ## Environment Variables
 
@@ -204,7 +218,7 @@ Test coverage:
 
 ## Key Design Decisions
 
-- **Provider abstraction** for embeddings and LLM, making it easy to swap OpenAI for Gemini, Claude, or local models
+- **Provider abstraction** for OpenAI and Gemini embeddings and generation; additional providers can be implemented later
 - **Hybrid retrieval** with weighted score fusion ensures both semantic and keyword relevance
 - **Citation enforcement** via system prompt prevents hallucination and ensures grounded answers
 - **Full observability** logs every query with latency, tokens, cost, and retrieved chunks
@@ -212,7 +226,7 @@ Test coverage:
 
 ## Future Improvements
 
-- Multi-provider LLM support (Gemini, Claude) with configurable routing
+- Additional LLM providers and automatic fallback
 - Streaming responses for better UX
 - Additional document support (HTML, scanned images)
 - Agentic RAG with query rewriting and self-reflection

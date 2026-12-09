@@ -36,4 +36,4 @@ class ChatQueryResponse(BaseModel):
     retrieved_chunks: list[RetrievedChunkResponse]
     latency_ms: float
     token_usage: dict
-    estimated_cost_usd: float
+    estimated_cost_usd: Optional[float]

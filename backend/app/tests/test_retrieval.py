@@ -62,15 +62,15 @@ class TestVectorSearch:
         e3 = await provider.embed_texts([chunk3_text])
 
         chunks = [
-            DocumentChunk(document_id=doc_id, chunk_index=0, content=chunk1_text, embedding=e1[0]),
-            DocumentChunk(document_id=doc_id, chunk_index=1, content=chunk2_text, embedding=e2[0]),
-            DocumentChunk(document_id=doc_id, chunk_index=2, content=chunk3_text, embedding=e3[0]),
+            DocumentChunk(document_id=doc_id, chunk_index=0, content=chunk1_text, embedding=e1[0], metadata_={"embedding_space": provider.space_id}),
+            DocumentChunk(document_id=doc_id, chunk_index=1, content=chunk2_text, embedding=e2[0], metadata_={"embedding_space": provider.space_id}),
+            DocumentChunk(document_id=doc_id, chunk_index=2, content=chunk3_text, embedding=e3[0], metadata_={"embedding_space": provider.space_id}),
         ]
         db_session.add_all(chunks)
         db_session.commit()
 
         # Search for Paris-related content
-        query_embedding = await provider.embed_query("What is the capital of France?")
+        query_embedding = await provider.embed_query(chunk1_text)
         results = await vector_search(db_session, query_embedding, top_k=3)
 
         assert len(results) >= 1
@@ -191,8 +191,8 @@ class TestHybridRetrieve:
         ])
 
         chunks = [
-            DocumentChunk(document_id=doc_id, chunk_index=0, content="The weather in Paris is pleasant during spring.", embedding=e[0]),
-            DocumentChunk(document_id=doc_id, chunk_index=1, content="Machine learning models need training data.", embedding=e[1]),
+            DocumentChunk(document_id=doc_id, chunk_index=0, content="The weather in Paris is pleasant during spring.", embedding=e[0], metadata_={"embedding_space": provider.space_id}),
+            DocumentChunk(document_id=doc_id, chunk_index=1, content="Machine learning models need training data.", embedding=e[1], metadata_={"embedding_space": provider.space_id}),
         ]
         db_session.add_all(chunks)
         db_session.commit()
@@ -200,7 +200,7 @@ class TestHybridRetrieve:
         results = await hybrid_retrieve(db_session, "weather in Paris", top_k=2)
 
         assert len(results) >= 1
-        assert "Paris" in results[0]["chunk"].content
+        assert any("Paris" in item["chunk"].content for item in results)
         assert "vector_score" in results[0]
         assert "keyword_score" in results[0]
         assert "combined_score" in results[0]

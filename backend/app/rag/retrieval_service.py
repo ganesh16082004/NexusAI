@@ -11,7 +11,7 @@ from app.rag.embedding_service import get_embedding_provider
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:
     """Compute cosine similarity between two vectors."""
-    if not a or not b:
+    if not a or not b or len(a) != len(b):
         return 0.0
     dot = sum(x * y for x, y in zip(a, b))
     mag_a = math.sqrt(sum(x * x for x in a))
@@ -36,8 +36,9 @@ async def vector_search(
     if document_ids:
         query = query.filter(DocumentChunk.document_id.in_(document_ids))
 
-    # Filter to only chunks that have embeddings
-    query = query.filter(DocumentChunk.embedding.isnot(None))
+    # Equal dimensions do not imply compatible embedding spaces. Untagged legacy vectors must be reindexed.
+    space = get_embedding_provider().space_id
+    query = query.filter(DocumentChunk.embedding.isnot(None), DocumentChunk.metadata_["embedding_space"].as_string() == space)
 
     results = query.all()
 
@@ -62,6 +63,8 @@ async def vector_search(
                 except (TypeError, ValueError):
                     continue
 
+            if len(embedding) != len(query_embedding):
+                continue
             score = cosine_similarity(query_embedding, embedding)
             scored.append({
                 "chunk": chunk,

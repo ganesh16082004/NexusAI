@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 
 from app.models.document import Document, DocumentChunk
 from app.core.config import settings
-from app.rag.embedding_service import get_embedding_provider
+from app.rag.embedding_service import get_embedding_provider, validated_vectors, VECTOR_DIMENSION
+from app.rag.provider_client import ProviderError
 
 
 async def generate_and_store_embeddings(
@@ -16,14 +17,16 @@ async def generate_and_store_embeddings(
 ) -> list[DocumentChunk]:
     """Generate embeddings for chunks and store them."""
     provider = get_embedding_provider()
+    if provider.dimension != VECTOR_DIMENSION:
+        raise ProviderError(f"Database requires {VECTOR_DIMENSION}-dimensional embeddings.")
     texts = [c.content for c in chunks]
     embeddings = await provider.embed_texts(texts)
 
-    if len(embeddings) != len(chunks):
-        raise RuntimeError("Embedding provider returned an unexpected number of vectors")
+    validated_vectors(embeddings, len(chunks), VECTOR_DIMENSION)
 
     for chunk, embedding in zip(chunks, embeddings):
         chunk.embedding = embedding
+        chunk.metadata_ = {**(chunk.metadata_ or {}), "embedding_space": provider.space_id}
 
     if commit:
         db.commit()

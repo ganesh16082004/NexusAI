@@ -14,6 +14,7 @@ from app.schemas.document import (
 from app.services.document_service import DocumentExtractionError, process_document_upload
 from app.services.document_extractors import SUPPORTED_TYPES
 from app.rag.ingestion_pipeline import run_full_ingestion
+from app.rag.provider_client import ProviderError
 from app.services.chunking_service import ChunkingConfigError, ChunkingStrategy
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -100,6 +101,8 @@ async def process_document(
             chunk_overlap=chunk_overlap, semantic_threshold=semantic_threshold,
         )
         return DocumentResponse.model_validate(doc)
+    except ProviderError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
     except (DocumentExtractionError, ChunkingConfigError) as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     except ValueError as e:

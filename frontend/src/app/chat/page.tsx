@@ -122,7 +122,7 @@ export default function ChatPage() {
           {/* Metadata bar */}
           <div className="flex items-center gap-4 text-sm text-gray-500">
             <span>{response.latency_ms.toFixed(0)}ms</span>
-            <span>~${response.estimated_cost_usd.toFixed(5)}</span>
+            <span>{response.estimated_cost_usd === null ? "Cost unavailable" : `~${response.estimated_cost_usd.toFixed(5)}`}</span>
             <span>{response.token_usage.total || 0} tokens</span>
             <button
               onClick={() => setShowDebug(!showDebug)}
