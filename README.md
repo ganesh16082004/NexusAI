@@ -1,6 +1,6 @@
 # Production RAG Knowledge Assistant
 
-A production-grade Retrieval-Augmented Generation (RAG) application. Upload PDFs, ask questions, get citation-grounded answers backed by PostgreSQL + pgvector hybrid retrieval.
+A production-grade Retrieval-Augmented Generation (RAG) application. Upload PDF, DOCX, TXT or CSV documents, ask questions, get citation-grounded answers backed by PostgreSQL + pgvector hybrid retrieval.
 
 **65 backend tests passing** · **6 frontend pages** · **Docker-ready** · **Resume-grade**
 
@@ -33,7 +33,7 @@ A production-grade Retrieval-Augmented Generation (RAG) application. Upload PDFs
 
 ## Features
 
-- **PDF ingestion** with page-aware text extraction via pypdf
+- **Multi-format ingestion**: PDF (page-aware text extraction), DOCX (heading sections and tables), UTF-8 TXT and CSV (header-labelled rows in groups of 50). Non-PDF source numbers refer to logical sections, not physical pages. Maximum upload: 20 MB. Scanned PDFs without extractable text require OCR, which is not included.
 - **Semantic chunking** with configurable size/overlap using LangChain's recursive text splitter
 - **Embedding generation** with provider abstraction (OpenAI by default, mock for tests)
 - **Hybrid retrieval** combining vector similarity (cosine) + keyword matching with weighted score fusion
@@ -140,7 +140,7 @@ npm run dev
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/health` | Health check |
-| `POST` | `/documents/upload` | Upload a PDF |
+| `POST` | `/documents/upload` | Upload a PDF, DOCX, TXT or CSV |
 | `GET` | `/documents/` | List all documents |
 | `GET` | `/documents/{id}` | Get document metadata |
 | `GET` | `/documents/{id}/chunks` | Get document chunks |
@@ -151,7 +151,7 @@ npm run dev
 ## How to Upload a Document
 
 1. Open http://localhost:3000/upload
-2. Select a PDF file and click "Upload & Index"
+2. Select a PDF, DOCX, TXT or CSV file and click "Upload & Index"
 3. The backend extracts text, chunks it, generates embeddings, and stores everything
 4. Check ingestion status on the Documents page
 
@@ -214,7 +214,7 @@ Test coverage:
 
 - Multi-provider LLM support (Gemini, Claude) with configurable routing
 - Streaming responses for better UX
-- Multi-modal document support (DOCX, HTML, images)
+- Additional document support (HTML, scanned images)
 - Agentic RAG with query rewriting and self-reflection
 - User authentication and multi-tenancy
 - PDF citations with visual bounding boxes

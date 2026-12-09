@@ -31,7 +31,8 @@ def build_context_text(retrieved_chunks: list[dict]) -> str:
     lines = []
     for i, item in enumerate(retrieved_chunks, 1):
         chunk = item["chunk"]
-        lines.append(f"[{i}] (Document: {item['document_name']}, Page: {chunk.page_number or 'N/A'})")
+        location = "Page" if item["document_name"].lower().endswith(".pdf") else "Section"
+        lines.append(f"[{i}] (Document: {item['document_name']}, {location}: {chunk.page_number or 'N/A'})")
         lines.append(chunk.content)
         lines.append("")
     return "\n".join(lines)

@@ -60,6 +60,8 @@ def store_chunks(
     db: Session,
     document: Document,
     chunks: list[dict],
+    *,
+    commit: bool = True,
 ) -> list[DocumentChunk]:
     """Store chunks in the database for a given document."""
     db_chunks = []
@@ -74,5 +76,8 @@ def store_chunks(
         db.add(chunk)
         db_chunks.append(chunk)
 
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     return db_chunks

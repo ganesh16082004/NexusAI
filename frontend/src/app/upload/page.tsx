@@ -35,10 +35,10 @@ export default function UploadPage() {
     <div>
       <h1 className="text-2xl font-bold mb-6">Upload Document</h1>
       <div className="bg-white rounded-xl border border-gray-200 p-8 max-w-xl">
-        <label className="block mb-2 text-sm font-medium text-gray-700">PDF File</label>
+        <label className="block mb-2 text-sm font-medium text-gray-700">Document (PDF, DOCX, TXT, CSV — max 20 MB)</label>
         <input
           type="file"
-          accept=".pdf"
+          accept=".pdf,.docx,.txt,.csv"
           onChange={(e) => setFile(e.target.files?.[0] || null)}
           className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 mb-4"
         />

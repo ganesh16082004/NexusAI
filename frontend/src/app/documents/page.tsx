@@ -38,7 +38,7 @@ export default function DocumentsPage() {
               <div>
                 <p className="font-medium text-gray-900">{doc.filename}</p>
                 <p className="text-sm text-gray-500 mt-0.5">
-                  {doc.page_count ? `${doc.page_count} pages` : ""} · {new Date(doc.created_at).toLocaleDateString()}
+                  {doc.page_count ? `${doc.page_count} ${doc.filename.toLowerCase().endsWith(".pdf") ? "pages" : "source sections"}` : ""} · {new Date(doc.created_at).toLocaleDateString()}
                 </p>
                 {doc.error_message && (
                   <p className="text-xs text-red-500 mt-1">{doc.error_message}</p>

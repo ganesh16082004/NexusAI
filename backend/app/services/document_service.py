@@ -7,7 +7,7 @@ import pypdf
 from sqlalchemy.orm import Session
 
 from app.models.document import Document
-from app.core.config import settings
+from app.services.document_extractors import SUPPORTED_TYPES, extract_non_pdf
 
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
@@ -35,6 +35,25 @@ def extract_pdf_text(file_path: Path) -> tuple[list[str], int]:
         text = page.extract_text() or ""
         pages.append(text.strip())
     return pages, len(reader.pages)
+
+
+class DocumentExtractionError(ValueError):
+    """A user-supplied document could not be parsed."""
+
+
+def extract_document_text(file_path: Path) -> tuple[list[str], int]:
+    """Dispatch to the correct parser while retaining the existing PDF path."""
+    suffix = file_path.suffix.lower()
+    if suffix not in SUPPORTED_TYPES:
+        raise DocumentExtractionError("Unsupported document format")
+    try:
+        if suffix == ".pdf":
+            return extract_pdf_text(file_path)
+        return extract_non_pdf(file_path)
+    except Exception as exc:
+        raise DocumentExtractionError(
+            f"Unable to read {suffix[1:].upper()} document. Check the format and file contents."
+        ) from exc
 
 
 def create_document_record(
@@ -74,7 +93,11 @@ async def process_document_upload(
         return existing
 
     file_path = await save_upload_file(filename, content)
-    pages, page_count = extract_pdf_text(file_path)
+    try:
+        _, page_count = extract_document_text(file_path)
+    except DocumentExtractionError:
+        file_path.unlink(missing_ok=True)
+        raise
 
     doc = create_document_record(
         db=db,
@@ -104,7 +127,7 @@ def run_chunking_pipeline(db: Session, document_id: str) -> Document:
         ext = Path(doc.filename).suffix or ".bin"
         file_path = UPLOAD_DIR / f"{file_hash}{ext}"
 
-        pages, page_count = extract_pdf_text(file_path)
+        pages, page_count = extract_document_text(file_path)
         chunks = chunk_document(pages)
         store_chunks(db, doc, chunks)
 

@@ -11,22 +11,28 @@ async def generate_and_store_embeddings(
     db: Session,
     document: Document,
     chunks: list[DocumentChunk],
+    *,
+    commit: bool = True,
 ) -> list[DocumentChunk]:
     """Generate embeddings for chunks and store them."""
     provider = get_embedding_provider()
     texts = [c.content for c in chunks]
     embeddings = await provider.embed_texts(texts)
 
+    if len(embeddings) != len(chunks):
+        raise RuntimeError("Embedding provider returned an unexpected number of vectors")
+
     for chunk, embedding in zip(chunks, embeddings):
         chunk.embedding = embedding
 
-    db.commit()
+    if commit:
+        db.commit()
     return chunks
 
 
 async def run_full_ingestion(db: Session, document_id: str) -> Document:
     """Run full ingestion: chunking + embedding generation."""
-    from app.services.document_service import extract_pdf_text, UPLOAD_DIR
+    from app.services.document_service import DocumentExtractionError, extract_document_text, UPLOAD_DIR
     from app.services.chunking_service import chunk_document, store_chunks
 
     doc = db.query(Document).filter(Document.id == document_id).first()
@@ -34,6 +40,7 @@ async def run_full_ingestion(db: Session, document_id: str) -> Document:
         raise ValueError("Document not found")
 
     doc.status = "processing"
+    doc.error_message = None
     db.commit()
 
     try:
@@ -41,17 +48,22 @@ async def run_full_ingestion(db: Session, document_id: str) -> Document:
         ext = Path(doc.filename).suffix or ".bin"
         file_path = UPLOAD_DIR / f"{doc.file_hash}{ext}"
 
-        pages, page_count = extract_pdf_text(file_path)
+        pages, page_count = extract_document_text(file_path)
         chunks_data = chunk_document(pages)
-        db_chunks = store_chunks(db, doc, chunks_data)
+        if not chunks_data:
+            raise DocumentExtractionError("No indexable text found in the document")
 
-        await generate_and_store_embeddings(db, doc, db_chunks)
+        # Replace previous chunks atomically, including on retry.
+        db.query(DocumentChunk).filter(DocumentChunk.document_id == doc.id).delete(synchronize_session=False)
+        db_chunks = store_chunks(db, doc, chunks_data, commit=False)
+        await generate_and_store_embeddings(db, doc, db_chunks, commit=False)
 
         doc.status = "indexed"
         doc.page_count = page_count
         db.commit()
         db.refresh(doc)
     except Exception as e:
+        db.rollback()
         doc.status = "failed"
         doc.error_message = str(e)
         db.commit()

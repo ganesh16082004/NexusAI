@@ -104,7 +104,7 @@ class TestDocumentService:
 class TestDocumentAPI:
     @pytest.mark.asyncio
     async def test_upload_document(self, test_client, db_session, monkeypatch):
-        from app.services import document_service
+        from app.api import documents
 
         pdf_bytes = create_simple_test_pdf()
 
@@ -116,7 +116,7 @@ class TestDocumentAPI:
                 file_hash=file_hash, page_count=1,
             )
 
-        monkeypatch.setattr(document_service, "process_document_upload", mock_process)
+        monkeypatch.setattr(documents, "process_document_upload", mock_process)
 
         response = await test_client.post(
             "/documents/upload",
@@ -129,10 +129,10 @@ class TestDocumentAPI:
         assert "document_id" in data
 
     @pytest.mark.asyncio
-    async def test_upload_rejects_non_pdf(self, test_client, db_session):
+    async def test_upload_rejects_unsupported_format(self, test_client, db_session):
         response = await test_client.post(
             "/documents/upload",
-            files={"file": ("test.txt", io.BytesIO(b"not a pdf"), "text/plain")},
+            files={"file": ("test.exe", io.BytesIO(b"not supported"), "application/octet-stream")},
         )
         assert response.status_code == 400
 

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -9,10 +11,12 @@ from app.schemas.document import (
     DocumentChunkResponse,
     UploadResponse,
 )
-from app.services.document_service import process_document_upload
+from app.services.document_service import DocumentExtractionError, process_document_upload
+from app.services.document_extractors import SUPPORTED_TYPES
 from app.rag.ingestion_pipeline import run_full_ingestion
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 
 @router.post("/upload", response_model=UploadResponse)
@@ -20,19 +24,25 @@ async def upload_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
-    if not file.filename or not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files are supported")
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in SUPPORTED_TYPES:
+        raise HTTPException(status_code=400, detail="Supported formats: PDF, DOCX, TXT, CSV")
 
-    content = await file.read()
-    if len(content) == 0:
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if not content:
         raise HTTPException(status_code=400, detail="Empty file")
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Maximum file size is 20 MB")
 
-    doc = await process_document_upload(
-        db=db,
-        filename=file.filename,
-        content=content,
-        content_type=file.content_type or "application/pdf",
-    )
+    try:
+        doc = await process_document_upload(
+            db=db,
+            filename=file.filename,
+            content=content,
+            content_type=SUPPORTED_TYPES[suffix],
+        )
+    except DocumentExtractionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return UploadResponse(
         document_id=doc.id,
@@ -79,7 +89,9 @@ async def process_document(document_id: str, db: Session = Depends(get_db)):
     try:
         doc = await run_full_ingestion(db, document_id)
         return DocumentResponse.model_validate(doc)
+    except DocumentExtractionError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

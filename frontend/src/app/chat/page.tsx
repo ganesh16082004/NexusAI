@@ -47,7 +47,7 @@ export default function ChatPage() {
         const citation = citations[num - 1];
         return citation ? (
           <span key={i} className="inline-flex items-center">
-            <span className="text-brand-600 font-medium text-xs bg-brand-50 px-1 rounded cursor-pointer" title={`${citation.document_name}, Page ${citation.page_number || "N/A"}`}>
+            <span className="text-brand-600 font-medium text-xs bg-brand-50 px-1 rounded cursor-pointer" title={`${citation.document_name}, ${citation.document_name.toLowerCase().endsWith(".pdf") ? "Page" : "Section"} ${citation.page_number || "N/A"}`}>
               [{num}]
             </span>
           </span>
@@ -110,7 +110,7 @@ export default function ChatPage() {
               <div className="space-y-2">
                 {response.citations.map((cite, i) => (
                   <div key={i} className="text-sm p-3 bg-gray-50 rounded-lg">
-                    <p className="font-medium text-gray-700">[{i + 1}] {cite.document_name} · Page {cite.page_number || "N/A"}</p>
+                    <p className="font-medium text-gray-700">[{i + 1}] {cite.document_name} · {cite.document_name.toLowerCase().endsWith(".pdf") ? "Page" : "Section"} {cite.page_number || "N/A"}</p>
                     <p className="text-gray-600 mt-1 italic">{cite.quote}</p>
                     <p className="text-xs text-gray-400 mt-1">Relevance: {cite.relevance_score.toFixed(3)}</p>
                   </div>
@@ -157,7 +157,7 @@ export default function ChatPage() {
                       >
                         <p className="font-medium text-gray-700 truncate">{chunk.document_name}</p>
                         <p className="text-gray-500 text-xs mt-0.5">
-                          Page {chunk.page_number || "N/A"} · Vector: {chunk.vector_score.toFixed(3)} · KW: {chunk.keyword_score.toFixed(3)} · Combined: {chunk.combined_score.toFixed(3)}
+                          {chunk.document_name.toLowerCase().endsWith(".pdf") ? "Page" : "Section"} {chunk.page_number || "N/A"} · Vector: {chunk.vector_score.toFixed(3)} · KW: {chunk.keyword_score.toFixed(3)} · Combined: {chunk.combined_score.toFixed(3)}
                         </p>
                       </button>
                     ))}
